@@ -112,7 +112,19 @@ async function configureRepo(t: TestContext, configPath?: string): Promise<strin
 	return path;
 }
 
+async function stubMcpls(t: TestContext): Promise<void> {
+	const bin = await tempDir(t);
+	await writeFile(join(bin, "mcpls"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+	const previous = process.env.PATH;
+	process.env.PATH = `${bin}:${previous ?? ""}`;
+	t.after(() => {
+		if (previous === undefined) delete process.env.PATH;
+		else process.env.PATH = previous;
+	});
+}
+
 test("registers mcpls for a nested directory in a configured checkout", async (t) => {
+	await stubMcpls(t);
 	const repoConfig = await configureRepo(t);
 	const checkout = await createCheckout(t);
 	const nested = join(checkout, "nested", "directory");
@@ -144,6 +156,7 @@ test("registers mcpls for a nested directory in a configured checkout", async (t
 });
 
 test("shares an upstream config across checkout paths and origin URL styles", async (t) => {
+	await stubMcpls(t);
 	const sharedConfig = join(await tempDir(t), "shared-repo.toml");
 	await writeFile(sharedConfig, "[workspace]\nroots = []\n");
 	await setExtensionConfig(t, JSON.stringify({
