@@ -20,7 +20,7 @@ A local checkout can be installed by path. Keep the source absolute or `./`-pref
 
 ## Included resources
 
-- An on-demand MCP extension with trust warnings and footer status
+- An on-demand MCP extension with startup warnings
 - The `mcpls-config` skill for configuring and validating new repositories
 - An optional `mcpls-worker` subagent for users of `pi-subagents`
 - A child-only MCP connector required by pi-subagents' SDK sessions
@@ -67,7 +67,7 @@ The `mcpls-config` skill provides detailed repository setup and validation guida
 
 ## Use
 
-Start Pi in a configured checkout. The footer shows `mcpls: setup…` during registration and `mcpls: ready` afterward. Unmapped directories and upstreams receive a warning that mcpls LSP is not in use.
+Start Pi in a configured checkout. A successful registration is silent: the `mcp__mcpls__...` tools appearing is the signal that it worked. Unmapped directories, upstreams, and a missing `mcpls` produce a warning at session start.
 
 MCP tools use direct exposure as `mcp__mcpls__...` and remain callable from codemode. Run `/reload` after changing extension or JSON/TOML configuration.
 

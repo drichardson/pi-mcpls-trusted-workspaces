@@ -135,10 +135,7 @@ test("registers mcpls for a nested directory in a configured checkout", async (t
 
 	await pi.start(nested);
 
-	assert.deepEqual(pi.statuses, [
-		{ key: "mcpls", text: "mcpls: setup…" },
-		{ key: "mcpls", text: "mcpls: ready" },
-	]);
+	assert.deepEqual(pi.statuses, []);
 	assert.deepEqual(pi.registrations, [{
 		name: "mcpls",
 		config: {
@@ -153,7 +150,7 @@ test("registers mcpls for a nested directory in a configured checkout", async (t
 
 	await pi.shutdown();
 	assert.deepEqual(pi.unregistrations, ["mcpls"]);
-	assert.deepEqual(pi.statuses.at(-1), { key: "mcpls", text: undefined });
+	assert.deepEqual(pi.statuses, []);
 });
 
 test("shares an upstream config across checkout paths and origin URL styles", async (t) => {
@@ -275,10 +272,7 @@ test("warns and skips registration when mcpls is unavailable", async (t) => {
 			"pi-mcpls-trusted-workspaces: mcpls is unavailable, so LSP tools are off for this trusted checkout.\nInstall it from https://github.com/bug-ops/mcpls and ensure it is on Pi's PATH, then run /reload (restart pi if you changed PATH).",
 		level: "warning",
 	}]);
-	assert.deepEqual(pi.statuses, [
-		{ key: "mcpls", text: "mcpls: setup…" },
-		{ key: "mcpls", text: undefined },
-	]);
+	assert.deepEqual(pi.statuses, []);
 });
 
 test("rejects invalid repo configs", async (t) => {
