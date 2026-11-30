@@ -45,6 +45,14 @@ Create `~/.pi/agent/mcpls-trusted-workspaces.json`:
 
 Each exact normalized upstream mapping is both a trust decision and a config selection. SSH and HTTPS origins normalize to `host/org/repo` without `.git`. No configuration is read from checkouts.
 
+From a checkout of this package, the mapping can be written for you:
+
+```bash
+node scripts/trust.mjs ~/code/project --config ~/.pi/agent/mcpls/project.toml
+```
+
+It normalizes the origin the same way the extension does, preserves other entries, refuses a config path that does not exist, and tells you to `/reload`.
+
 Create the referenced TOML:
 
 ```toml

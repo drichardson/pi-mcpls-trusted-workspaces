@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { promisify } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import registerTrustedMcpls from "../index.ts";
+import registerTrustedMcpls, { normalizeOrigin } from "../index.ts";
 
 const execFileAsync = promisify(execFile);
 const configEnv = "PI_CODING_AGENT_DIR";
@@ -307,6 +307,16 @@ test("picks up a mapping added after the session started", async (t) => {
 	assert.equal(afterMapping.length, 1);
 	assert.equal(afterMapping[0].config.args[1], repoConfig);
 	assert.deepEqual(pi.notifications, [untrustedWarning]);
+});
+
+test("normalizes origin URLs to host and path", () => {
+	assert.equal(normalizeOrigin("git@github.com:Org/repo.git"), "github.com/Org/repo");
+	assert.equal(normalizeOrigin("https://github.com/Org/repo.git"), "github.com/Org/repo");
+	assert.equal(normalizeOrigin("ssh://git@github.com/Org/repo.git"), "github.com/Org/repo");
+	assert.equal(normalizeOrigin("https://Example.COM:8443/Org/repo/"), "example.com/Org/repo");
+	assert.equal(normalizeOrigin("  git@example.com:Org/repo  "), "example.com/Org/repo");
+	assert.equal(normalizeOrigin("/home/doug/code/learn-python"), null);
+	assert.equal(normalizeOrigin(""), null);
 });
 
 test("rejects invalid repo configs", async (t) => {

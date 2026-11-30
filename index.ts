@@ -54,7 +54,7 @@ async function loadConfig(): Promise<ExtensionConfig> {
 	return { repoConfigs: repoConfigs as Record<string, string> };
 }
 
-function normalizeOrigin(origin: string): string | null {
+export function normalizeOrigin(origin: string): string | null {
 	const value = origin.trim();
 	let host: string;
 	let repoPath: string;

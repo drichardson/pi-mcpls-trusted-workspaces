@@ -49,7 +49,7 @@ request_timeout_seconds = 120
 
 `roots = []` is required for shared, explicitly selected configs so each checkout's working directory becomes the workspace. `roots = ["."]` instead resolves relative to the TOML's directory.
 
-Add the exact normalized upstream to `~/.pi/agent/mcpls-trusted-workspaces.json`:
+Add the exact normalized upstream to `~/.pi/agent/mcpls-trusted-workspaces.json`. From a checkout of this package, `node scripts/trust.mjs <checkout> --config <toml>` writes that entry using the same normalization the extension applies, and refuses a TOML path that does not exist:
 
 ```json
 {
