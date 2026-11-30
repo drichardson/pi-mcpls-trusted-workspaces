@@ -71,6 +71,8 @@ request_timeout_seconds = 120
 
 Use `roots = []` so the current checkout is the workspace. Relative `roots = ["."]` would resolve to the shared TOML's directory.
 
+To check a config before relying on it, `node scripts/smoke.mjs <file> --config <toml>` from a checkout of this package drives mcpls for one file, waits out language-server startup, and prints the diagnostics along with any tool no server can answer.
+
 The `mcpls-config` skill provides detailed repository setup and validation guidance. Language servers that normally run inside a container or Nix environment can be launched through that wrapper so they see the same toolchain.
 
 ## Use

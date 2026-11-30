@@ -66,6 +66,7 @@ Some servers need a minimal `settings` table to start, for example to avoid cras
 ## 4. Validate
 
 - Ensure `mcpls --version` succeeds and the configured executables are available.
+- Drive the tools without a client: `node scripts/smoke.mjs <file> --config <toml>` from a checkout of this package. It retries while servers initialize, prints the diagnostics and their `availability`, and lists routes no server can answer. Run it on a file you know is broken and compare with the server's own CLI (`ty check`, `ruff check`).
 - Use `mcpls-worker` when available for a real diagnostics or definition request in the checkout.
 - Expect initial wrapper builds, server initialization, and indexing; retry briefly before treating these as failures.
 - Check `get_tool_support` and server logs when a tool fails.
