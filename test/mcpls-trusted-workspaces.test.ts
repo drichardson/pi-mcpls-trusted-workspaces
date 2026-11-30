@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import registerTrustedMcpls, { normalizeOrigin } from "../index.ts";
+import registerTrustedMcpls, { configPath, normalizeOrigin } from "../index.ts";
 
 const execFileAsync = promisify(execFile);
 const configEnv = "PI_CODING_AGENT_DIR";
@@ -347,12 +347,63 @@ test("smoke script help exits successfully", async () => {
 	assert.match(stdout, /usage: node scripts\/smoke\.mjs/);
 });
 
-test("rejects invalid repo configs", async (t) => {
+test("warns and skips registration for an unusable repo configs shape", async (t) => {
 	await setExtensionConfig(t, JSON.stringify({ repoConfigs: [] }));
 	const checkout = await createCheckout(t);
 	const pi = fakePi();
 	registerTrustedMcpls(pi.api);
 
-	await assert.rejects(pi.start(checkout), /repoConfigs must map repository names/);
+	await pi.start(checkout);
+
 	assert.deepEqual(pi.registrations, []);
+	assert.match(pi.notifications[0].message, /repoConfigs must map repository names/);
+});
+
+test("warns and skips registration for a config file that is not JSON", async (t) => {
+	await setExtensionConfig(t, "{ repoConfigs: ");
+	const checkout = await createCheckout(t);
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(checkout);
+
+	assert.deepEqual(pi.registrations, []);
+	assert.match(pi.notifications[0].message, /not valid JSON/);
+	assert.match(pi.notifications[0].message, /mcpls-trusted-workspaces\.json/);
+	assert.match(pi.notifications[0].message, /run \/reload/);
+});
+
+test("warns and skips registration for a relative config path", async (t) => {
+	await setExtensionConfig(t, JSON.stringify({ repoConfigs: { [testUpstream]: "mcpls.toml" } }));
+	const checkout = await createCheckout(t);
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(checkout);
+
+	assert.deepEqual(pi.registrations, []);
+	assert.match(pi.notifications[0].message, /must be an absolute path/);
+});
+
+test("accepts a config file with a byte-order mark", async (t) => {
+	await stubMcpls(t);
+	const repoConfig = await createRepoConfig(t);
+	await setExtensionConfig(
+		t,
+		`\uFEFF${JSON.stringify({ repoConfigs: { [testUpstream]: repoConfig } })}`,
+	);
+	const checkout = await createCheckout(t);
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(checkout);
+
+	assert.equal(pi.registrations.length, 1);
+});
+
+test("resolves the config path from the environment", () => {
+	const fallback = join(homedir(), ".pi", "agent", "mcpls-trusted-workspaces.json");
+	assert.equal(configPath({}), fallback);
+	assert.equal(configPath({ PI_CODING_AGENT_DIR: "" }), fallback);
+	assert.equal(configPath({ PI_CODING_AGENT_DIR: "/tmp/agent" }), "/tmp/agent/mcpls-trusted-workspaces.json");
 });

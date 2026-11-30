@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -17,17 +17,26 @@ type ExtensionConfig = {
 	repoConfigs: Record<string, string>;
 };
 
-function expandHome(path: string): string {
+/** Bad user input: reported as a warning, never allowed to half-apply. */
+class ConfigError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "ConfigError";
+	}
+}
+
+export function expandHome(path: string): string {
 	if (path === "~") return homedir();
 	if (path.startsWith("~/")) return join(homedir(), path.slice(2));
 	return path;
 }
 
+export function configPath(env: Record<string, string | undefined> = process.env): string {
+	return join(env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"), "mcpls-trusted-workspaces.json");
+}
+
 async function loadConfig(): Promise<ExtensionConfig> {
-	const path = join(
-		process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent"),
-		"mcpls-trusted-workspaces.json",
-	);
+	const path = configPath();
 	let raw: string;
 	try {
 		raw = await readFile(path, "utf8");
@@ -35,21 +44,38 @@ async function loadConfig(): Promise<ExtensionConfig> {
 		if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
 			return { repoConfigs: {} };
 		}
-		throw error;
+		throw new ConfigError(`${path}: ${error instanceof Error ? error.message : String(error)}`);
 	}
 
-	const config = JSON.parse(raw) as { repoConfigs?: unknown };
-	const repoConfigs = config.repoConfigs ?? {};
+	let config: unknown;
+	try {
+		config = JSON.parse(raw.replace(/^\uFEFF/, ""));
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new ConfigError(`${path}: not valid JSON (${reason})`);
+	}
+	if (typeof config !== "object" || config === null || Array.isArray(config)) {
+		throw new ConfigError(`${path}: expected a JSON object`);
+	}
+
+	const repoConfigs = (config as { repoConfigs?: unknown }).repoConfigs ?? {};
 	if (
 		typeof repoConfigs !== "object" ||
 		repoConfigs === null ||
 		Array.isArray(repoConfigs) ||
 		Object.entries(repoConfigs).some(
-			([repo, configPath]) =>
-				repo.trim() === "" || typeof configPath !== "string" || configPath.trim() === "",
+			([repo, configFile]) =>
+				repo.trim() === "" || typeof configFile !== "string" || configFile.trim() === "",
 		)
 	) {
-		throw new Error(`${path}: repoConfigs must map repository names to non-empty config paths`);
+		throw new ConfigError(`${path}: repoConfigs must map repository names to non-empty config paths`);
+	}
+	for (const [upstream, configFile] of Object.entries(repoConfigs as Record<string, string>)) {
+		if (!isAbsolute(expandHome(configFile))) {
+			throw new ConfigError(
+				`${path}: repoConfigs["${upstream}"] must be an absolute path, not "${configFile}"`,
+			);
+		}
 	}
 	return { repoConfigs: repoConfigs as Record<string, string> };
 }
@@ -104,7 +130,17 @@ export default function (pi: ExtensionAPI) {
 	let registered = false;
 
 	pi.on("session_start", async (_event, ctx) => {
-		const settings = await loadConfig();
+		let settings: ExtensionConfig;
+		try {
+			settings = await loadConfig();
+		} catch (error) {
+			if (!(error instanceof ConfigError)) throw error;
+			ctx.ui.notify(
+				`pi-mcpls-trusted-workspaces: ${error.message}\nFix that entry, then run /reload.`,
+				"warning",
+			);
+			return;
+		}
 		const gitRoot = await findGitRoot(ctx.cwd);
 		const checkout = gitRoot ? await realpath(gitRoot) : null;
 		const upstream = checkout ? await findUpstream(checkout) : null;
