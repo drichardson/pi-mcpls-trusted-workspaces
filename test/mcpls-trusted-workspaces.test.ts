@@ -7,7 +7,8 @@ import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import registerTrustedMcpls, { configPath, normalizeOrigin } from "../index.ts";
+import registerTrustedMcpls from "../index.ts";
+import { configPath, contractHome, expandHome, normalizeOrigin } from "../lib/upstream.mjs";
 
 const execFileAsync = promisify(execFile);
 const configEnv = "PI_CODING_AGENT_DIR";
@@ -399,6 +400,15 @@ test("accepts a config file with a byte-order mark", async (t) => {
 	await pi.start(checkout);
 
 	assert.equal(pi.registrations.length, 1);
+});
+
+test("expands and contracts home-relative paths", () => {
+	const home = homedir();
+	assert.equal(expandHome("~/x/y.toml"), join(home, "x/y.toml"));
+	assert.equal(expandHome("~"), home);
+	assert.equal(expandHome("/abs/y.toml"), "/abs/y.toml");
+	assert.equal(contractHome(join(home, "x/y.toml")), "~/x/y.toml");
+	assert.equal(contractHome("/abs/y.toml"), "/abs/y.toml");
 });
 
 test("resolves the config path from the environment", () => {
