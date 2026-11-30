@@ -235,7 +235,7 @@ test("warns and skips registration without user configuration", async (t) => {
 	assert.deepEqual(pi.notifications, [untrustedWarning]);
 });
 
-test("skips registration when the mapped TOML is missing", async (t) => {
+test("warns and skips registration when the mapped TOML is missing", async (t) => {
 	const missingConfig = join(await tempDir(t), "missing.toml");
 	await configureRepo(t, missingConfig);
 	const checkout = await createCheckout(t);
@@ -245,7 +245,11 @@ test("skips registration when the mapped TOML is missing", async (t) => {
 	await pi.start(checkout);
 
 	assert.deepEqual(pi.registrations, []);
-	assert.deepEqual(pi.notifications, []);
+	assert.deepEqual(pi.notifications, [{
+		message:
+			`pi-mcpls-trusted-workspaces: the mapped config file does not exist: ${missingConfig}\nFix the repoConfigs entry in mcpls-trusted-workspaces.json, then run /reload.`,
+		level: "warning",
+	}]);
 	assert.deepEqual(pi.statuses, []);
 });
 
