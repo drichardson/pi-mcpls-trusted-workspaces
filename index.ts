@@ -120,11 +120,9 @@ export default function (pi: ExtensionAPI) {
 		const config = resolve(expandHome(repoConfig));
 		if (!existsSync(config)) return;
 
-		ctx.ui.setStatus(serverName, "mcpls: setup…");
 		try {
 			await execFileAsync("mcpls", ["--version"], { timeout: 5_000 });
 		} catch {
-			ctx.ui.setStatus(serverName, undefined);
 			ctx.ui.notify(
 				"pi-mcpls-trusted-workspaces: mcpls is unavailable, so LSP tools are off for this trusted checkout.\nInstall it from https://github.com/bug-ops/mcpls and ensure it is on Pi's PATH, then run /reload (restart pi if you changed PATH).",
 				"warning",
@@ -141,13 +139,11 @@ export default function (pi: ExtensionAPI) {
 			timeout: 120,
 		});
 		registered = true;
-		ctx.ui.setStatus(serverName, "mcpls: ready");
 	});
 
-	pi.on("session_shutdown", async (_event, ctx) => {
+	pi.on("session_shutdown", async () => {
 		if (!registered) return;
 		pi.unregisterMcpServer(serverName);
 		registered = false;
-		ctx.ui.setStatus(serverName, undefined);
 	});
 }
