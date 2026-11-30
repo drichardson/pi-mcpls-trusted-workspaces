@@ -18,7 +18,7 @@ Each `repoConfigs` entry both selects a TOML and trusts that upstream. Confirm t
 
 ## 2. Choose language servers and launch commands
 
-If available, consult the user's editor LSP configuration first. Otherwise inspect the repository's documented editor and toolchain setup. Match the existing server choices rather than inventing new ones.
+If available, consult the user's editor LSP configuration first — for Neovim, `~/.config/nvim/lua/config/lsp.lua`. Otherwise inspect the repository's documented editor and toolchain setup. Match the existing server choices rather than inventing new ones.
 
 Check for `shell.nix`, `.tool-versions`, package-manager configuration, and required private-package authentication. When the normal editor runs inside a container or Nix environment, launch the server through the discovered wrapper so it sees the same toolchain, for example:
 
@@ -28,6 +28,8 @@ args = ["--run", "my-language-server --stdio"]
 ```
 
 Do not read credential files. Environment wrappers must supply non-secret variable names or paths only.
+
+Prefer a tool the project declares. `uv run <tool>` falls back to whatever is on `PATH`, so a config can work on one machine and fail to spawn the server on another. When the tool is not a project dependency, either add it or launch it as `uv run --with <tool> <tool> server`.
 
 ## 3. Route tools to the right server
 
@@ -40,13 +42,17 @@ Ruff owning diagnostics — the type checker's errors never appear, and formatti
 ```toml
 [[lsp_servers]]
 name = "ty"          # catch-all, but ruff claims diagnostics away from it
+language_id = "python"
 command = "uv"
 args = ["run", "ty", "server"]
+file_patterns = ["**/*.py", "**/*.pyi"]
 
 [[lsp_servers]]
 name = "ruff"
+language_id = "python"
 command = "uv"
 args = ["run", "ruff", "server"]
+file_patterns = ["**/*.py", "**/*.pyi"]
 handles = ["diagnostics"]
 ```
 
@@ -55,13 +61,17 @@ The checker owning diagnostics — type errors surface, and the linter keeps for
 ```toml
 [[lsp_servers]]
 name = "ty"          # catch-all: hover, definition, references, diagnostics
+language_id = "python"
 command = "uv"
 args = ["run", "ty", "server"]
+file_patterns = ["**/*.py", "**/*.pyi"]
 
 [[lsp_servers]]
 name = "ruff"
+language_id = "python"
 command = "uv"
 args = ["run", "ruff", "server"]
+file_patterns = ["**/*.py", "**/*.pyi"]
 handles = ["format_document", "format_range", "code_actions"]
 ```
 
@@ -69,7 +79,7 @@ handles = ["format_document", "format_range", "code_actions"]
 
 ## 4. Write user-local configuration
 
-Create `~/.pi/agent/mcpls/<repository>.toml`:
+Create a TOML under `~/.pi/agent/mcpls/`. Name it for the stack rather than the repository (`uv-ty-ruff.toml`), because several upstreams can share one config:
 
 ```toml
 [workspace]
@@ -109,6 +119,6 @@ Some servers need a minimal `settings` table to start, for example to avoid cras
 - Expect initial wrapper builds, server initialization, and indexing; retry briefly before treating these as failures.
 - Check `get_tool_support` and server logs when a tool fails.
 - Push-only diagnostics with `availability: "pending"` mean nothing was published; an empty diagnostics array in that state is not a clean result.
-- Confirm new files are unignored. If the dotfiles are versioned, stage or commit them only when the user requests it.
+- Confirm new files are unignored, and leave committing to the repository's own instructions.
 
 Run the package's tests after changing the extension. Tell the user to run `/reload` after configuration changes.
