@@ -14,7 +14,7 @@ const testUpstream = "example.com/org/repo";
 const testOrigin = "git@example.com:org/repo.git";
 const untrustedWarning = {
 	message:
-		"pi-mcpls-trusted-workspaces: this directory or its upstream is not trusted, so mcpls LSP is off.\nMap the upstream in mcpls-trusted-workspaces.json to enable it, then run /reload.",
+		"this directory or its upstream is not trusted, so mcpls LSP is off.\nRun /skill:mcpls-config to set it up, then /reload.",
 	level: "warning",
 };
 
