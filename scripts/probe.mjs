@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Drives mcpls over stdio for one file. mcpls has no command that answers
-// "what would the tools say", so this performs the MCP handshake, waits out
-// language-server initialization, and prints the diagnostics plus any route
-// that no server can answer.
+// Probes one file through a given mcpls config. mcpls has no command that
+// answers "what would the tools say", so this performs the MCP handshake,
+// waits out language-server initialization, and reports the diagnostics plus
+// any route that no server can answer.
 //
-//   node scripts/smoke.mjs path/to/file.py --config ~/.pi/agent/mcpls/project.toml
+//   node scripts/probe.mjs path/to/file.py --config ~/.pi/agent/mcpls/project.toml
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -14,7 +14,7 @@ import { expandHome, findGitRoot } from "../lib/upstream.mjs";
 const INITIALIZING = -32051;
 const RETRY_DELAY_MS = 2_000;
 
-const SYNTAX = "usage: pi-mcpls-smoke <file> [--config <toml>] [--timeout <seconds>] (or: node scripts/smoke.mjs ...)";
+const SYNTAX = "usage: pi-mcpls-probe <file> [--config <toml>] [--timeout <seconds>] (or: node scripts/probe.mjs ...)";
 
 function help() {
 	console.log("Ask mcpls what it would answer for one file, and which server owns each route.");
@@ -177,7 +177,7 @@ const finished = new Promise((resolveDone) => {
 			await request("initialize", {
 				protocolVersion: "2024-11-05",
 				capabilities: {},
-				clientInfo: { name: "pi-mcpls-smoke", version: "0" },
+				clientInfo: { name: "pi-mcpls-probe", version: "0" },
 			});
 			send({ jsonrpc: "2.0", method: "notifications/initialized" });
 			ready = true;
@@ -203,7 +203,7 @@ const finished = new Promise((resolveDone) => {
 			}
 			settle(0);
 		} catch (error) {
-			settle(1, `smoke test failed: ${error?.message ?? error}`);
+			settle(1, `probe failed: ${error?.message ?? error}`);
 		}
 	})();
 });

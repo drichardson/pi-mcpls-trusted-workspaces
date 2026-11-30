@@ -321,7 +321,7 @@ test("normalizes origin URLs to host and path", () => {
 	assert.equal(normalizeOrigin(""), null);
 });
 
-test("smoke script fails fast when mcpls never answers", async (t) => {
+test("probe script fails fast when mcpls never answers", async (t) => {
 	const bin = await tempDir(t);
 	await writeFile(join(bin, "mcpls"), "#!/bin/sh\nsleep 60\n", { mode: 0o755 });
 	const work = await tempDir(t);
@@ -329,7 +329,7 @@ test("smoke script fails fast when mcpls never answers", async (t) => {
 	await writeFile(file, "def f(): pass\n");
 	const config = join(work, "probe.toml");
 	await writeFile(config, "[workspace]\nroots = []\n");
-	const script = fileURLToPath(new URL("../scripts/smoke.mjs", import.meta.url));
+	const script = fileURLToPath(new URL("../scripts/probe.mjs", import.meta.url));
 
 	const started = Date.now();
 	const error = await execFileAsync(
@@ -343,9 +343,9 @@ test("smoke script fails fast when mcpls never answers", async (t) => {
 });
 
 test("scripts answer --help without an error exit", async () => {
-	const smoke = fileURLToPath(new URL("../scripts/smoke.mjs", import.meta.url));
+	const probe = fileURLToPath(new URL("../scripts/probe.mjs", import.meta.url));
 	const trust = fileURLToPath(new URL("../scripts/trust.mjs", import.meta.url));
-	assert.match((await execFileAsync(process.execPath, [smoke, "--help"])).stdout, /usage: pi-mcpls-smoke/);
+	assert.match((await execFileAsync(process.execPath, [probe, "--help"])).stdout, /usage: pi-mcpls-probe/);
 	assert.match((await execFileAsync(process.execPath, [trust, "--help"])).stdout, /usage: pi-mcpls-trust/);
 });
 
