@@ -45,7 +45,18 @@ Create `~/.pi/agent/mcpls-trusted-workspaces.json`:
 
 Mapping values must be absolute paths (`~/...` is fine); a relative path, invalid JSON, or an unusable `repoConfigs` shape produces a warning naming the file rather than a silent skip.
 
-Each exact normalized upstream mapping is both a trust decision and a config selection. SSH and HTTPS origins normalize to `host/org/repo` without `.git`. No configuration is read from checkouts.
+Each exact normalized upstream mapping is both a trust decision and a config selection. SSH and HTTPS origins normalize to `host/org/repo` without `.git`.
+
+### What the mapping trusts
+
+The key is the checkout's own `remote.origin.url`, which lives in `.git/config`. A clone records the URL it came from, but a copied or hand-built working tree can claim any upstream — so a directory that ships a `.git` naming a repository you trust is treated as that repository. Treat a working tree you did not clone yourself with the same suspicion as the code inside it.
+
+Two smaller consequences of the same design:
+
+- Ports are dropped when normalizing, so `host:8443/org/repo` and `host/org/repo` share one entry.
+- `git` and `mcpls` come from the inherited `PATH`, which a `direnv` or Nix activation inside a checkout can influence.
+
+No mcpls configuration is read from a checkout: a mapped path must be absolute, and only your config selects it.
 
 The packaged helper writes it for you:
 
