@@ -14,7 +14,7 @@ Use `git -C <checkout> rev-parse --show-toplevel` and read `remote.origin.url` w
 - `git@github.com:Org/repo.git` -> `github.com/Org/repo`
 - `https://github.com/Org/repo.git` -> `github.com/Org/repo`
 
-Each `repoConfigs` entry both selects a TOML and trusts that upstream. Confirm the user intends to trust its configured language-server commands.
+Each `repoConfigs` entry both selects a TOML and trusts that upstream. Confirm the user intends to trust its configured language-server commands. The upstream is what the checkout claims in `.git/config`, not proof of origin, so do not trust a working tree the user did not clone themselves on the strength of its remote alone.
 
 ## 2. Choose language servers and launch commands
 
