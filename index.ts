@@ -118,7 +118,13 @@ export default function (pi: ExtensionAPI) {
 		}
 
 		const config = resolve(expandHome(repoConfig));
-		if (!existsSync(config)) return;
+		if (!existsSync(config)) {
+			ctx.ui.notify(
+				`pi-mcpls-trusted-workspaces: the mapped config file does not exist: ${config}\nFix the repoConfigs entry in mcpls-trusted-workspaces.json, then run /reload.`,
+				"warning",
+			);
+			return;
+		}
 
 		try {
 			await execFileAsync("mcpls", ["--version"], { timeout: 5_000 });
