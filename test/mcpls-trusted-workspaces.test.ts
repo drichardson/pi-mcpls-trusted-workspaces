@@ -13,7 +13,8 @@ const configEnv = "PI_CODING_AGENT_DIR";
 const testUpstream = "example.com/org/repo";
 const testOrigin = "git@example.com:org/repo.git";
 const untrustedWarning = {
-	message: "mcpls LSP is not in use: this directory or its upstream is not trusted",
+	message:
+		"pi-mcpls-trusted-workspaces: this directory or its upstream is not trusted, so mcpls LSP is off.\nMap the upstream in mcpls-trusted-workspaces.json to enable it, then run /reload.",
 	level: "warning",
 };
 
@@ -270,7 +271,8 @@ test("warns and skips registration when mcpls is unavailable", async (t) => {
 
 	assert.deepEqual(pi.registrations, []);
 	assert.deepEqual(pi.notifications, [{
-		message: "mcpls LSP is not in use: mcpls is unavailable; install it and ensure it is on Pi's PATH\nhttps://github.com/bug-ops/mcpls",
+		message:
+			"pi-mcpls-trusted-workspaces: mcpls is unavailable, so LSP tools are off for this trusted checkout.\nInstall it from https://github.com/bug-ops/mcpls and ensure it is on Pi's PATH, then run /reload (restart pi if you changed PATH).",
 		level: "warning",
 	}]);
 	assert.deepEqual(pi.statuses, [

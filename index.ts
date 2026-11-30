@@ -110,7 +110,10 @@ export default function (pi: ExtensionAPI) {
 		const upstream = checkout ? await findUpstream(checkout) : null;
 		const repoConfig = upstream ? settings.repoConfigs[upstream] : undefined;
 		if (!checkout || !repoConfig) {
-			ctx.ui.notify("mcpls LSP is not in use: this directory or its upstream is not trusted", "warning");
+			ctx.ui.notify(
+				"pi-mcpls-trusted-workspaces: this directory or its upstream is not trusted, so mcpls LSP is off.\nMap the upstream in mcpls-trusted-workspaces.json to enable it, then run /reload.",
+				"warning",
+			);
 			return;
 		}
 
@@ -123,7 +126,7 @@ export default function (pi: ExtensionAPI) {
 		} catch {
 			ctx.ui.setStatus(serverName, undefined);
 			ctx.ui.notify(
-				"mcpls LSP is not in use: mcpls is unavailable; install it and ensure it is on Pi's PATH\nhttps://github.com/bug-ops/mcpls",
+				"pi-mcpls-trusted-workspaces: mcpls is unavailable, so LSP tools are off for this trusted checkout.\nInstall it from https://github.com/bug-ops/mcpls and ensure it is on Pi's PATH, then run /reload (restart pi if you changed PATH).",
 				"warning",
 			);
 			return;
