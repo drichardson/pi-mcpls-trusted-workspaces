@@ -87,12 +87,18 @@ Tests run on plain Node with no dependencies, using the interpreter's TypeScript
 
 ## Releasing
 
-Publishing runs from a GitHub release. Bump `version` in `package.json`, commit, then publish a release whose tag is `v<version>`:
+npm only shows the trusted publisher settings for a package that already exists, so the first version goes out by hand from a clean checkout:
 
 ```bash
-gh release create v0.1.0 --generate-notes
+npm publish --access public
 ```
 
-The `publish` workflow tests the tagged commit, checks the tag against `package.json`, and publishes straight to npm through [trusted publishing](https://docs.npmjs.com/trusted-publishers) — the job's OIDC identity replaces any token, and provenance is generated automatically. Prerelease versions go to the `next` dist-tag instead of `latest`.
+Then open the package settings on npmjs.com and add a GitHub Actions trusted publisher for this repository and `publish.yml`, allowing `npm publish`. A new trusted publisher configuration expires if it does not complete a publish within two days, so add it when the next release is ready. Restricting token-based publishing afterwards leaves the workflow's OIDC identity as the only way in.
 
-The trusted publisher on npm is scoped to this repository and `publish.yml`, which is what keeps any other workflow — or a leaked token — from shipping a version. Create it under the package's settings on npmjs.com before the first release; a new trusted publisher configuration expires if it does not publish within two days.
+After that, publishing runs from a GitHub release. Bump `version` in `package.json`, commit, then publish a release whose tag is `v<version>`:
+
+```bash
+gh release create v0.1.1 --generate-notes
+```
+
+The `publish` workflow tests the tagged commit, checks the tag against `package.json`, and publishes straight to npm through [trusted publishing](https://docs.npmjs.com/trusted-publishers) — the job's OIDC identity replaces any token, and provenance is generated automatically for a public repository. Prerelease versions go to the `next` dist-tag instead of `latest`.
