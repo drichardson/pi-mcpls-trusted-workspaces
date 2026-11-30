@@ -79,15 +79,19 @@ async function tempDir(t: TestContext): Promise<string> {
 	return directory;
 }
 
-async function setExtensionConfig(t: TestContext, contents: string): Promise<void> {
-	const directory = await tempDir(t);
-	await writeFile(join(directory, "mcpls-trusted-workspaces.json"), contents);
+async function pointConfigAt(t: TestContext, directory: string): Promise<void> {
 	const previous = process.env[configEnv];
 	process.env[configEnv] = directory;
 	t.after(() => {
 		if (previous === undefined) delete process.env[configEnv];
 		else process.env[configEnv] = previous;
 	});
+}
+
+async function setExtensionConfig(t: TestContext, contents: string): Promise<void> {
+	const directory = await tempDir(t);
+	await writeFile(join(directory, "mcpls-trusted-workspaces.json"), contents);
+	await pointConfigAt(t, directory);
 }
 
 async function createCheckout(t: TestContext, withOrigin = true): Promise<string> {
@@ -277,6 +281,32 @@ test("warns and skips registration when mcpls is unavailable", async (t) => {
 		level: "warning",
 	}]);
 	assert.deepEqual(pi.statuses, []);
+});
+
+test("picks up a mapping added after the session started", async (t) => {
+	await stubMcpls(t);
+	const configDirectory = await tempDir(t);
+	const configFile = join(configDirectory, "mcpls-trusted-workspaces.json");
+	await writeFile(configFile, JSON.stringify({ repoConfigs: {} }));
+	await pointConfigAt(t, configDirectory);
+	const checkout = await createCheckout(t);
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(checkout);
+	const beforeMapping = pi.registrations;
+	assert.deepEqual(beforeMapping, []);
+	assert.deepEqual(pi.notifications, [untrustedWarning]);
+
+	const repoConfig = await createRepoConfig(t);
+	await writeFile(configFile, JSON.stringify({ repoConfigs: { [testUpstream]: repoConfig } }));
+
+	await pi.start(checkout);
+
+	const afterMapping = pi.registrations;
+	assert.equal(afterMapping.length, 1);
+	assert.equal(afterMapping[0].config.args[1], repoConfig);
+	assert.deepEqual(pi.notifications, [untrustedWarning]);
 });
 
 test("rejects invalid repo configs", async (t) => {
