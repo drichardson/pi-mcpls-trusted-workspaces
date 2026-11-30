@@ -111,7 +111,7 @@ export default function (pi: ExtensionAPI) {
 		const repoConfig = upstream ? settings.repoConfigs[upstream] : undefined;
 		if (!checkout || !repoConfig) {
 			ctx.ui.notify(
-				"pi-mcpls-trusted-workspaces: this directory or its upstream is not trusted, so mcpls LSP is off.\nMap the upstream in mcpls-trusted-workspaces.json to enable it, then run /reload.",
+				"this directory or its upstream is not trusted, so mcpls LSP is off.\nRun /skill:mcpls-config to set it up, then /reload.",
 				"warning",
 			);
 			return;
