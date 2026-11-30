@@ -160,12 +160,12 @@ test("shares an upstream config across checkout paths and origin URL styles", as
 	const sharedConfig = join(await tempDir(t), "shared-repo.toml");
 	await writeFile(sharedConfig, "[workspace]\nroots = []\n");
 	await setExtensionConfig(t, JSON.stringify({
-		repoConfigs: { "example.com/Acme-Org/shared-repo": sharedConfig },
+		repoConfigs: { "example.com/example-org/shared-repo": sharedConfig },
 	}));
 
 	for (const origin of [
-		"git@example.com:Acme-Org/shared-repo.git",
-		"https://example.com/Acme-Org/shared-repo.git",
+		"git@example.com:example-org/shared-repo.git",
+		"https://example.com/example-org/shared-repo.git",
 	]) {
 		const checkout = await createCheckout(t, false);
 		await execFileAsync("git", ["-C", checkout, "config", "remote.origin.url", origin]);
