@@ -14,7 +14,7 @@ import { expandHome, findGitRoot } from "../lib/upstream.mjs";
 const INITIALIZING = -32051;
 const RETRY_DELAY_MS = 2_000;
 
-const SYNTAX = "usage: node scripts/smoke.mjs <file> [--config <toml>] [--timeout <seconds>]";
+const SYNTAX = "usage: pi-mcpls-smoke <file> [--config <toml>] [--timeout <seconds>] (or: node scripts/smoke.mjs ...)";
 
 function help() {
 	console.log("Ask mcpls what it would answer for one file, and which server owns each route.");

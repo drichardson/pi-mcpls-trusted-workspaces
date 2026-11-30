@@ -97,7 +97,7 @@ request_timeout_seconds = 120
 
 `roots = []` is required for shared, explicitly selected configs so each checkout's working directory becomes the workspace. `roots = ["."]` instead resolves relative to the TOML's directory.
 
-Add the exact normalized upstream to `~/.pi/agent/mcpls-trusted-workspaces.json`. From a checkout of this package, `node scripts/trust.mjs <checkout> --config <toml>` writes that entry using the same normalization the extension applies, and refuses a TOML path that does not exist:
+Add the exact normalized upstream to `~/.pi/agent/mcpls-trusted-workspaces.json`. `npx pi-mcpls-trust <checkout> --config <toml>` writes that entry using the same normalization the extension applies, and refuses a TOML path that does not exist (`node scripts/trust.mjs` from a checkout takes the same arguments):
 
 ```json
 {
@@ -114,7 +114,7 @@ Some servers need a minimal `settings` table to start, for example to avoid cras
 ## 5. Validate
 
 - Ensure `mcpls --version` succeeds and the configured executables are available.
-- Drive the tools without a client: `node scripts/smoke.mjs <file> --config <toml>` from a checkout of this package. It retries while servers initialize, prints the diagnostics and their `availability`, and lists routes no server can answer. Run it on a file you know is broken and compare with the server's own CLI (`ty check`, `ruff check`).
+- Drive the tools without a client: `npx pi-mcpls-smoke <file> --config <toml>`. It retries while servers initialize, prints the diagnostics and their `availability`, and lists routes no server can answer. Run it on a file you know is broken and compare with the server's own CLI (`ty check`, `ruff check`).
 - Use `mcpls-worker` when available for a real diagnostics or definition request in the checkout.
 - Expect initial wrapper builds, server initialization, and indexing; retry briefly before treating these as failures.
 - Check `get_tool_support` and server logs when a tool fails.

@@ -342,10 +342,11 @@ test("smoke script fails fast when mcpls never answers", async (t) => {
 	assert.ok(Date.now() - started < 15_000, "the request timeout should end the run");
 });
 
-test("smoke script help exits successfully", async () => {
-	const script = fileURLToPath(new URL("../scripts/smoke.mjs", import.meta.url));
-	const { stdout } = await execFileAsync(process.execPath, [script, "--help"]);
-	assert.match(stdout, /usage: node scripts\/smoke\.mjs/);
+test("scripts answer --help without an error exit", async () => {
+	const smoke = fileURLToPath(new URL("../scripts/smoke.mjs", import.meta.url));
+	const trust = fileURLToPath(new URL("../scripts/trust.mjs", import.meta.url));
+	assert.match((await execFileAsync(process.execPath, [smoke, "--help"])).stdout, /usage: pi-mcpls-smoke/);
+	assert.match((await execFileAsync(process.execPath, [trust, "--help"])).stdout, /usage: pi-mcpls-trust/);
 });
 
 test("warns and skips registration for an unusable repo configs shape", async (t) => {
