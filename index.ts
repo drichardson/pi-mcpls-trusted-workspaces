@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
-import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { configPath, expandHome, findGitRoot, findUpstream } from "./lib/upstream.mjs";
 
 const execFileAsync = promisify(execFile);
 const serverName = "mcpls";
@@ -23,16 +23,6 @@ class ConfigError extends Error {
 		super(message);
 		this.name = "ConfigError";
 	}
-}
-
-export function expandHome(path: string): string {
-	if (path === "~") return homedir();
-	if (path.startsWith("~/")) return join(homedir(), path.slice(2));
-	return path;
-}
-
-export function configPath(env: Record<string, string | undefined> = process.env): string {
-	return join(env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"), "mcpls-trusted-workspaces.json");
 }
 
 async function loadConfig(): Promise<ExtensionConfig> {
@@ -78,52 +68,6 @@ async function loadConfig(): Promise<ExtensionConfig> {
 		}
 	}
 	return { repoConfigs: repoConfigs as Record<string, string> };
-}
-
-export function normalizeOrigin(origin: string): string | null {
-	const value = origin.trim();
-	let host: string;
-	let repoPath: string;
-	let url: URL | null = null;
-	try {
-		url = new URL(value);
-	} catch {
-		// SCP-style Git URLs are not valid standard URLs.
-	}
-	if (url) {
-		if (!url.hostname) return null;
-		host = url.hostname;
-		repoPath = url.pathname;
-	} else {
-		const match = value.match(/^[^@/]+@([^:/]+):(.+)$/);
-		if (!match) return null;
-		host = match[1];
-		repoPath = match[2];
-	}
-	repoPath = repoPath.replace(/^\/+|\/+$/g, "").replace(/\.git$/, "");
-	return repoPath ? `${host.toLowerCase()}/${repoPath}` : null;
-}
-
-async function findUpstream(cwd: string): Promise<string | null> {
-	try {
-		const { stdout } = await execFileAsync("git", ["-C", cwd, "config", "--get", "remote.origin.url"], {
-			timeout: 5_000,
-		});
-		return normalizeOrigin(stdout);
-	} catch {
-		return null;
-	}
-}
-
-async function findGitRoot(cwd: string): Promise<string | null> {
-	try {
-		const { stdout } = await execFileAsync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], {
-			timeout: 5_000,
-		});
-		return stdout.trim();
-	} catch {
-		return null;
-	}
 }
 
 export default function (pi: ExtensionAPI) {

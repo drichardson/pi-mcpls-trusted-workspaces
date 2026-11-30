@@ -3,19 +3,12 @@
 // normalization the extension uses. Run with any Node that can strip types.
 //
 //   node scripts/trust.mjs ~/code/project --config ~/.pi/agent/mcpls/project.toml
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
-import { promisify } from "node:util";
-import { normalizeOrigin } from "../index.ts";
+import { resolve } from "node:path";
+import { configPath, contractHome, expandHome, findGitRoot, findUpstream } from "../lib/upstream.mjs";
 
-const execFileAsync = promisify(execFile);
-const configFile = join(
-	process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"),
-	"mcpls-trusted-workspaces.json",
-);
+const configFile = configPath();
 
 function fail(message) {
 	console.error(message);
@@ -26,17 +19,6 @@ function usage(message) {
 	console.error(message);
 	console.error("usage: node scripts/trust.mjs [checkout] [--config <toml>]");
 	process.exit(2);
-}
-
-function expandHome(path) {
-	if (path === "~") return homedir();
-	if (path.startsWith("~/")) return join(homedir(), path.slice(2));
-	return path;
-}
-
-function contractHome(path) {
-	const home = homedir();
-	return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
 }
 
 function parseArgs(argv) {
@@ -59,20 +41,10 @@ function parseArgs(argv) {
 }
 
 async function readUpstream(checkout) {
-	let root;
-	try {
-		root = (await execFileAsync("git", ["-C", checkout, "rev-parse", "--show-toplevel"])).stdout.trim();
-	} catch {
-		fail(`${checkout}: not inside a Git checkout`);
-	}
-	let origin;
-	try {
-		origin = (await execFileAsync("git", ["-C", root, "config", "--get", "remote.origin.url"])).stdout.trim();
-	} catch {
-		fail(`${root}: remote.origin.url is not set, so the checkout has no upstream to trust`);
-	}
-	const upstream = normalizeOrigin(origin);
-	if (!upstream) fail(`${root}: cannot normalize remote.origin.url (${origin})`);
+	const root = await findGitRoot(checkout);
+	if (!root) fail(`${checkout}: not inside a Git checkout`);
+	const upstream = await findUpstream(root);
+	if (!upstream) fail(`${root}: remote.origin.url is not set or cannot be normalized`);
 	return { root, upstream };
 }
 

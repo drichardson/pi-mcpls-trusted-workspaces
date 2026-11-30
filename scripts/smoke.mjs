@@ -5,12 +5,11 @@
 // that no server can answer.
 //
 //   node scripts/smoke.mjs path/to/file.py --config ~/.pi/agent/mcpls/project.toml
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import { promisify } from "node:util";
+import { expandHome, findGitRoot } from "../lib/upstream.mjs";
 
 const INITIALIZING = -32051;
 const RETRY_DELAY_MS = 2_000;
@@ -28,12 +27,6 @@ function usage(message) {
 	console.error(message);
 	console.error(SYNTAX);
 	process.exit(3);
-}
-
-function expandHome(path) {
-	if (path === "~") return homedir();
-	if (path.startsWith("~/")) return join(homedir(), path.slice(2));
-	return path;
 }
 
 function parseArgs(argv) {
@@ -61,12 +54,7 @@ function parseArgs(argv) {
 }
 
 async function findWorkspaceRoot(file) {
-	try {
-		const { stdout } = await promisify(execFile)("git", ["-C", dirname(file), "rev-parse", "--show-toplevel"]);
-		return stdout.trim();
-	} catch {
-		return dirname(file);
-	}
+	return (await findGitRoot(dirname(file))) ?? dirname(file);
 }
 
 function unwrap(result) {
