@@ -60,6 +60,6 @@
   },
   "bin": {
     "pi-mcpls-trust": "scripts/trust.mjs",
-    "pi-mcpls-smoke": "scripts/smoke.mjs"
+    "pi-mcpls-probe": "scripts/probe.mjs"
   }
 }

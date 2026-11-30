@@ -84,7 +84,7 @@ request_timeout_seconds = 120
 
 Use `roots = []` so the current checkout is the workspace. Relative `roots = ["."]` would resolve to the shared TOML's directory.
 
-To check a config before relying on it, `npx pi-mcpls-smoke <file> --config <toml>` drives mcpls for one file, waits out language-server startup, and prints the diagnostics along with any tool no server can answer. From a checkout, use `node scripts/smoke.mjs`.
+To check a config before relying on it, `npx pi-mcpls-probe <file> --config <toml>` drives mcpls for one file, waits out language-server startup, and prints the diagnostics along with any tool no server can answer. From a checkout, use `node scripts/probe.mjs`.
 
 The `mcpls-config` skill provides detailed repository setup and validation guidance. Language servers that normally run inside a container or Nix environment can be launched through that wrapper so they see the same toolchain.
 
