@@ -43,6 +43,8 @@ Create `~/.pi/agent/mcpls-trusted-workspaces.json`:
 }
 ```
 
+Mapping values must be absolute paths (`~/...` is fine); a relative path, invalid JSON, or an unusable `repoConfigs` shape produces a warning naming the file rather than a silent skip.
+
 Each exact normalized upstream mapping is both a trust decision and a config selection. SSH and HTTPS origins normalize to `host/org/repo` without `.git`. No configuration is read from checkouts.
 
 From a checkout of this package, the mapping can be written for you:

@@ -13,7 +13,7 @@ import { normalizeOrigin } from "../index.ts";
 
 const execFileAsync = promisify(execFile);
 const configFile = join(
-	process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent"),
+	process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"),
 	"mcpls-trusted-workspaces.json",
 );
 
@@ -96,6 +96,11 @@ async function readConfig() {
 	const repoConfigs = config.repoConfigs ?? {};
 	if (typeof repoConfigs !== "object" || repoConfigs === null || Array.isArray(repoConfigs)) {
 		fail(`${configFile}: repoConfigs must map repository names to config paths`);
+	}
+	for (const [upstream, value] of Object.entries(repoConfigs)) {
+		if (typeof value !== "string" || value.trim() === "") {
+			fail(`${configFile}: repoConfigs["${upstream}"] must be a non-empty string`);
+		}
 	}
 	return config;
 }

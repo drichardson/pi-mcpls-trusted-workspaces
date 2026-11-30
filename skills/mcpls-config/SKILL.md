@@ -107,7 +107,7 @@ Add the exact normalized upstream to `~/.pi/agent/mcpls-trusted-workspaces.json`
 }
 ```
 
-Preserve existing mappings and unrelated settings. Never add per-checkout fallback configuration.
+Preserve existing mappings and unrelated settings. Values must be absolute paths. Never add per-checkout fallback configuration.
 
 Some servers need a minimal `settings` table to start, for example to avoid crashing on an absent configuration. Add one only when the server's own documentation or a reproducible failure calls for it.
 
