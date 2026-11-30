@@ -29,7 +29,45 @@ args = ["--run", "my-language-server --stdio"]
 
 Do not read credential files. Environment wrappers must supply non-secret variable names or paths only.
 
-## 3. Write user-local configuration
+## 3. Route tools to the right server
+
+mcpls sends each tool to exactly one server per language. `handles` claims routes, and a server without `handles` is the catch-all that serves every route no other server claims. At most one server per language may omit it; two catch-alls make mcpls refuse to start.
+
+Diagnostics are never merged across servers: whichever server owns `diagnostics` decides what every diagnostics answer means for that language. That makes the usual checker-plus-linter pair easy to get wrong.
+
+Ruff owning diagnostics — the type checker's errors never appear, and formatting is routed to a server that does not advertise it:
+
+```toml
+[[lsp_servers]]
+name = "ty"          # catch-all, but ruff claims diagnostics away from it
+command = "uv"
+args = ["run", "ty", "server"]
+
+[[lsp_servers]]
+name = "ruff"
+command = "uv"
+args = ["run", "ruff", "server"]
+handles = ["diagnostics"]
+```
+
+The checker owning diagnostics — type errors surface, and the linter keeps formatting:
+
+```toml
+[[lsp_servers]]
+name = "ty"          # catch-all: hover, definition, references, diagnostics
+command = "uv"
+args = ["run", "ty", "server"]
+
+[[lsp_servers]]
+name = "ruff"
+command = "uv"
+args = ["run", "ruff", "server"]
+handles = ["format_document", "format_range", "code_actions"]
+```
+
+`get_tool_support` reports the symptom per route: a route answered by a server that cannot serve it shows `coverage: "none"` with `status: "capability_not_advertised"`. An empty `diagnostics` list with `availability: "published"` is only a clean file once you have confirmed the intended server owns that route.
+
+## 4. Write user-local configuration
 
 Create `~/.pi/agent/mcpls/<repository>.toml`:
 
@@ -63,7 +101,7 @@ Preserve existing mappings and unrelated settings. Never add per-checkout fallba
 
 Some servers need a minimal `settings` table to start, for example to avoid crashing on an absent configuration. Add one only when the server's own documentation or a reproducible failure calls for it.
 
-## 4. Validate
+## 5. Validate
 
 - Ensure `mcpls --version` succeeds and the configured executables are available.
 - Drive the tools without a client: `node scripts/smoke.mjs <file> --config <toml>` from a checkout of this package. It retries while servers initialize, prints the diagnostics and their `availability`, and lists routes no server can answer. Run it on a file you know is broken and compare with the server's own CLI (`ty check`, `ruff check`).
