@@ -122,7 +122,10 @@ export default function (pi: ExtensionAPI) {
 			await execFileAsync("mcpls", ["--version"], { timeout: 5_000 });
 		} catch {
 			ctx.ui.setStatus(serverName, undefined);
-			ctx.ui.notify("mcpls LSP is not in use: mcpls is unavailable; install it and ensure it is on Pi's PATH", "warning");
+			ctx.ui.notify(
+				"mcpls LSP is not in use: mcpls is unavailable; install it and ensure it is on Pi's PATH\nhttps://github.com/bug-ops/mcpls",
+				"warning",
+			);
 			return;
 		}
 

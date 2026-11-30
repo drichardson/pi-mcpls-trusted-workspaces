@@ -270,7 +270,7 @@ test("warns and skips registration when mcpls is unavailable", async (t) => {
 
 	assert.deepEqual(pi.registrations, []);
 	assert.deepEqual(pi.notifications, [{
-		message: "mcpls LSP is not in use: mcpls is unavailable; install it and ensure it is on Pi's PATH",
+		message: "mcpls LSP is not in use: mcpls is unavailable; install it and ensure it is on Pi's PATH\nhttps://github.com/bug-ops/mcpls",
 		level: "warning",
 	}]);
 	assert.deepEqual(pi.statuses, [
