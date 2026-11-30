@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import { promisify } from "node:util";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { configPath, expandHome, findGitRoot, findUpstream } from "./lib/upstream.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -26,7 +26,7 @@ class ConfigError extends Error {
 }
 
 async function loadConfig(): Promise<ExtensionConfig> {
-	const path = configPath();
+	const path = configPath(getAgentDir());
 	let raw: string;
 	try {
 		raw = await readFile(path, "utf8");

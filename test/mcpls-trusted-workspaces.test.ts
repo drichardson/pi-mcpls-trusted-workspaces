@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import registerTrustedMcpls from "../index.ts";
-import { configPath, contractHome, expandHome, normalizeOrigin } from "../lib/upstream.mjs";
+import { configPath, contractHome, defaultAgentDir, expandHome, normalizeOrigin } from "../lib/upstream.mjs";
 
 const execFileAsync = promisify(execFile);
 const configEnv = "PI_CODING_AGENT_DIR";
@@ -412,9 +412,12 @@ test("expands and contracts home-relative paths", () => {
 	assert.equal(contractHome("/abs/y.toml"), "/abs/y.toml");
 });
 
-test("resolves the config path from the environment", () => {
-	const fallback = join(homedir(), ".pi", "agent", "mcpls-trusted-workspaces.json");
-	assert.equal(configPath({}), fallback);
-	assert.equal(configPath({ PI_CODING_AGENT_DIR: "" }), fallback);
-	assert.equal(configPath({ PI_CODING_AGENT_DIR: "/tmp/agent" }), "/tmp/agent/mcpls-trusted-workspaces.json");
+test("mirrors Pi's default agent directory for the scripts", () => {
+	const fallback = join(homedir(), ".pi", "agent");
+	assert.equal(defaultAgentDir({}), fallback);
+	assert.equal(defaultAgentDir({ PI_CODING_AGENT_DIR: "" }), fallback);
+	assert.equal(defaultAgentDir({ PI_CODING_AGENT_DIR: "/tmp/agent" }), "/tmp/agent");
+	assert.equal(defaultAgentDir({ PI_CODING_AGENT_DIR: "~/agent" }), join(homedir(), "agent"));
+	assert.equal(configPath("/tmp/agent"), "/tmp/agent/mcpls-trusted-workspaces.json");
+	assert.equal(configPath(), join(fallback, "mcpls-trusted-workspaces.json"));
 });
