@@ -1,0 +1,277 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { type TestContext } from "node:test";
+import { promisify } from "node:util";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import registerTrustedMcpls from "../index.ts";
+
+const execFileAsync = promisify(execFile);
+const configEnv = "PI_CODING_AGENT_DIR";
+const testUpstream = "example.com/org/repo";
+const testOrigin = "git@example.com:org/repo.git";
+const untrustedWarning = {
+	message: "mcpls LSP is not in use: this directory or its upstream is not trusted",
+	level: "warning",
+};
+
+type Handler = (event: unknown, context: unknown) => Promise<void>;
+type Registration = {
+	name: string;
+	config: {
+		command: string;
+		args: string[];
+		cwd: string;
+	};
+};
+
+function fakePi() {
+	const handlers = new Map<string, Handler>();
+	const registrations: Registration[] = [];
+	const unregistrations: string[] = [];
+	const notifications: { message: string; level: string }[] = [];
+	const statuses: { key: string; text?: string }[] = [];
+	const ui = {
+		notify(message: string, level: string) {
+			notifications.push({ message, level });
+		},
+		setStatus(key: string, text?: string) {
+			statuses.push({ key, text });
+		},
+	};
+	const api = {
+		on(event: string, handler: Handler) {
+			handlers.set(event, handler);
+		},
+		registerMcpServer(name: string, config: Registration["config"]) {
+			registrations.push({ name, config });
+		},
+		unregisterMcpServer(name: string) {
+			unregistrations.push(name);
+		},
+	};
+
+	return {
+		registrations,
+		unregistrations,
+		notifications,
+		statuses,
+		api: api as unknown as ExtensionAPI,
+		async start(cwd: string) {
+			const handler = handlers.get("session_start");
+			assert.ok(handler);
+			await handler({ reason: "startup" }, { cwd, ui });
+		},
+		async shutdown() {
+			const handler = handlers.get("session_shutdown");
+			assert.ok(handler);
+			await handler({ reason: "quit" }, { ui });
+		},
+	};
+}
+
+async function tempDir(t: TestContext): Promise<string> {
+	const directory = await mkdtemp(join(tmpdir(), "mcpls-extension-test-"));
+	t.after(() => rm(directory, { recursive: true, force: true }));
+	return directory;
+}
+
+async function setExtensionConfig(t: TestContext, contents: string): Promise<void> {
+	const directory = await tempDir(t);
+	await writeFile(join(directory, "mcpls-trusted-workspaces.json"), contents);
+	const previous = process.env[configEnv];
+	process.env[configEnv] = directory;
+	t.after(() => {
+		if (previous === undefined) delete process.env[configEnv];
+		else process.env[configEnv] = previous;
+	});
+}
+
+async function createCheckout(t: TestContext, withOrigin = true): Promise<string> {
+	const parent = await tempDir(t);
+	const checkout = join(parent, "checkout");
+	await mkdir(checkout);
+	await execFileAsync("git", ["-C", checkout, "init", "--quiet"]);
+	if (withOrigin) {
+		await execFileAsync("git", ["-C", checkout, "config", "remote.origin.url", testOrigin]);
+	}
+	return checkout;
+}
+
+async function createRepoConfig(t: TestContext): Promise<string> {
+	const path = join(await tempDir(t), "mcpls.toml");
+	await writeFile(path, "[workspace]\nroots = []\n");
+	return path;
+}
+
+async function configureRepo(t: TestContext, configPath?: string): Promise<string> {
+	const path = configPath ?? await createRepoConfig(t);
+	await setExtensionConfig(t, JSON.stringify({ repoConfigs: { [testUpstream]: path } }));
+	return path;
+}
+
+test("registers mcpls for a nested directory in a configured checkout", async (t) => {
+	const repoConfig = await configureRepo(t);
+	const checkout = await createCheckout(t);
+	const nested = join(checkout, "nested", "directory");
+	await mkdir(nested, { recursive: true });
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(nested);
+
+	assert.deepEqual(pi.statuses, [
+		{ key: "mcpls", text: "mcpls: setup…" },
+		{ key: "mcpls", text: "mcpls: ready" },
+	]);
+	assert.deepEqual(pi.registrations, [{
+		name: "mcpls",
+		config: {
+			command: "mcpls",
+			args: ["--config", repoConfig, "--workspace-trust", "trusted"],
+			cwd: await realpath(checkout),
+			exposure: "direct",
+			description: "On-demand LSP for this explicitly trusted checkout",
+			timeout: 120,
+		},
+	}]);
+
+	await pi.shutdown();
+	assert.deepEqual(pi.unregistrations, ["mcpls"]);
+	assert.deepEqual(pi.statuses.at(-1), { key: "mcpls", text: undefined });
+});
+
+test("shares an upstream config across checkout paths and origin URL styles", async (t) => {
+	const sharedConfig = join(await tempDir(t), "shared-repo.toml");
+	await writeFile(sharedConfig, "[workspace]\nroots = []\n");
+	await setExtensionConfig(t, JSON.stringify({
+		repoConfigs: { "example.com/Acme-Org/shared-repo": sharedConfig },
+	}));
+
+	for (const origin of [
+		"git@example.com:Acme-Org/shared-repo.git",
+		"https://example.com/Acme-Org/shared-repo.git",
+	]) {
+		const checkout = await createCheckout(t, false);
+		await execFileAsync("git", ["-C", checkout, "config", "remote.origin.url", origin]);
+		const pi = fakePi();
+		registerTrustedMcpls(pi.api);
+
+		await pi.start(checkout);
+
+		assert.equal(pi.registrations.length, 1);
+		assert.equal(pi.registrations[0].config.args[1], sharedConfig);
+		assert.equal(pi.registrations[0].config.cwd, await realpath(checkout));
+		await pi.shutdown();
+	}
+});
+
+test("warns and skips registration for an unmapped upstream", async (t) => {
+	await setExtensionConfig(t, JSON.stringify({ repoConfigs: {} }));
+	const checkout = await createCheckout(t);
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(checkout);
+
+	assert.deepEqual(pi.registrations, []);
+	assert.deepEqual(pi.notifications, [untrustedWarning]);
+	await pi.shutdown();
+	assert.deepEqual(pi.unregistrations, []);
+});
+
+test("warns and skips registration without an upstream", async (t) => {
+	await configureRepo(t);
+	const checkout = await createCheckout(t, false);
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(checkout);
+
+	assert.deepEqual(pi.registrations, []);
+	assert.deepEqual(pi.notifications, [untrustedWarning]);
+});
+
+test("warns and skips registration outside a Git checkout", async (t) => {
+	await configureRepo(t);
+	const directory = join(await tempDir(t), "not-a-checkout");
+	await mkdir(directory);
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(directory);
+
+	assert.deepEqual(pi.registrations, []);
+	assert.deepEqual(pi.notifications, [untrustedWarning]);
+});
+
+test("warns and skips registration without user configuration", async (t) => {
+	const checkout = await createCheckout(t);
+	const previous = process.env[configEnv];
+	process.env[configEnv] = await tempDir(t);
+	t.after(() => {
+		if (previous === undefined) delete process.env[configEnv];
+		else process.env[configEnv] = previous;
+	});
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(checkout);
+
+	assert.deepEqual(pi.registrations, []);
+	assert.deepEqual(pi.notifications, [untrustedWarning]);
+});
+
+test("skips registration when the mapped TOML is missing", async (t) => {
+	const missingConfig = join(await tempDir(t), "missing.toml");
+	await configureRepo(t, missingConfig);
+	const checkout = await createCheckout(t);
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(checkout);
+
+	assert.deepEqual(pi.registrations, []);
+	assert.deepEqual(pi.notifications, []);
+	assert.deepEqual(pi.statuses, []);
+});
+
+test("warns and skips registration when mcpls is unavailable", async (t) => {
+	await configureRepo(t);
+	const checkout = await createCheckout(t);
+	const bin = await tempDir(t);
+	const { stdout } = await execFileAsync("which", ["git"]);
+	await symlink(stdout.trim(), join(bin, "git"));
+	const previousPath = process.env.PATH;
+	process.env.PATH = bin;
+	t.after(() => {
+		if (previousPath === undefined) delete process.env.PATH;
+		else process.env.PATH = previousPath;
+	});
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await pi.start(checkout);
+
+	assert.deepEqual(pi.registrations, []);
+	assert.deepEqual(pi.notifications, [{
+		message: "mcpls LSP is not in use: mcpls is unavailable; install it and ensure it is on Pi's PATH",
+		level: "warning",
+	}]);
+	assert.deepEqual(pi.statuses, [
+		{ key: "mcpls", text: "mcpls: setup…" },
+		{ key: "mcpls", text: undefined },
+	]);
+});
+
+test("rejects invalid repo configs", async (t) => {
+	await setExtensionConfig(t, JSON.stringify({ repoConfigs: [] }));
+	const checkout = await createCheckout(t);
+	const pi = fakePi();
+	registerTrustedMcpls(pi.api);
+
+	await assert.rejects(pi.start(checkout), /repoConfigs must map repository names/);
+	assert.deepEqual(pi.registrations, []);
+});

@@ -1,0 +1,59 @@
+{
+  "name": "pi-mcpls-trusted-workspaces",
+  "version": "0.1.0",
+  "description": "Pi package that starts mcpls on demand for explicitly trusted Git upstreams",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "pi-extension",
+    "mcp",
+    "mcpls",
+    "lsp",
+    "language-server"
+  ],
+  "license": "MIT",
+  "author": "Doug Richardson",
+  "homepage": "https://github.com/drichardson/pi-mcpls-trusted-workspaces#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/drichardson/pi-mcpls-trusted-workspaces.git"
+  },
+  "bugs": {
+    "url": "https://github.com/drichardson/pi-mcpls-trusted-workspaces/issues"
+  },
+  "files": [
+    "index.ts",
+    "agents",
+    "skills"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "skills": [
+      "./skills"
+    ],
+    "subagents": {
+      "agents": [
+        "./agents"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.7.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

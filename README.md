@@ -1,0 +1,98 @@
+# pi-mcpls-trusted-workspaces
+
+A [Pi](https://pi.dev) package that starts [mcpls](https://github.com/bug-ops/mcpls) on demand for explicitly configured Git upstreams. Each session gets a checkout-local MCP server and workspace while sharing one user-managed TOML per upstream.
+
+## Install
+
+```bash
+pi install npm:pi-mcpls-trusted-workspaces
+```
+
+Or try it without changing settings:
+
+```bash
+pi -e npm:pi-mcpls-trusted-workspaces
+```
+
+Git installs work too: `pi install git:github.com/drichardson/pi-mcpls-trusted-workspaces`.
+
+A local checkout can be installed by path. Keep the source absolute or `./`-prefixed in `settings.json`: the pi-subagents local agent resolver does not support bare relative paths.
+
+## Included resources
+
+- An on-demand MCP extension with trust warnings and footer status
+- The `mcpls-config` skill for configuring and validating new repositories
+- An optional `mcpls-worker` subagent for users of `pi-subagents`
+- A child-only MCP connector required by pi-subagents' SDK sessions
+
+## Requirements
+
+- Pi with MCP support
+- `mcpls` and `git` on `PATH`
+- Language servers and toolchains required by each repository
+
+## Configure
+
+Create `~/.pi/agent/mcpls-trusted-workspaces.json`:
+
+```json
+{
+  "repoConfigs": {
+    "github.com/example/project": "~/.pi/agent/mcpls/project.toml"
+  }
+}
+```
+
+Each exact normalized upstream mapping is both a trust decision and a config selection. SSH and HTTPS origins normalize to `host/org/repo` without `.git`. No configuration is read from checkouts.
+
+Create the referenced TOML:
+
+```toml
+[workspace]
+roots = []
+
+[[lsp_servers]]
+name = "example-language-server"
+language_id = "language"
+command = "example-language-server"
+args = ["--stdio"]
+file_patterns = ["**/*.ext"]
+timeout_seconds = 120
+request_timeout_seconds = 120
+```
+
+Use `roots = []` so the current checkout is the workspace. Relative `roots = ["."]` would resolve to the shared TOML's directory.
+
+The `mcpls-config` skill provides detailed repository setup and validation guidance. Language servers that normally run inside a container or Nix environment can be launched through that wrapper so they see the same toolchain.
+
+## Use
+
+Start Pi in a configured checkout. The footer shows `mcpls: setup…` during registration and `mcpls: ready` afterward. Unmapped directories and upstreams receive a warning that mcpls LSP is not in use.
+
+MCP tools use direct exposure as `mcp__mcpls__...` and remain callable from codemode. Run `/reload` after changing extension or JSON/TOML configuration.
+
+With `pi-subagents` installed, use the advertised `mcpls-worker` agent. It loads this package's extension and child-only MCP connector using relative paths, so no installation-specific edits are needed.
+
+The extension starts language-server commands taken from the user-approved TOML, so review both files before mapping a repository.
+
+## Development
+
+```bash
+npm install
+npm test
+npm run typecheck
+```
+
+Tests run on plain Node with no dependencies, using the interpreter's TypeScript type stripping. Keep machine-specific trust mappings, wrapper paths, credentials, and repository TOMLs out of this repository.
+
+## Releasing
+
+Publishing runs from a GitHub release. Bump `version` in `package.json`, commit, then publish a release whose tag is `v<version>`:
+
+```bash
+gh release create v0.1.0 --generate-notes
+```
+
+The `publish` workflow tests the tagged commit, checks the tag against `package.json`, and publishes straight to npm through [trusted publishing](https://docs.npmjs.com/trusted-publishers) — the job's OIDC identity replaces any token, and provenance is generated automatically. Prerelease versions go to the `next` dist-tag instead of `latest`.
+
+The trusted publisher on npm is scoped to this repository and `publish.yml`, which is what keeps any other workflow — or a leaked token — from shipping a version. Create it under the package's settings on npmjs.com before the first release; a new trusted publisher configuration expires if it does not publish within two days.

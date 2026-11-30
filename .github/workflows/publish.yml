@@ -1,0 +1,77 @@
+name: publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Pack and publish with --dry-run instead of uploading
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          registry-url: https://registry.npmjs.org
+
+      - run: npm ci
+
+      - name: Test
+        run: |
+          npm test
+          npm run typecheck
+
+      # OIDC publishing and dist-tags need newer npm than Node ships with.
+      - name: Update npm
+        run: npm install --global npm@12
+
+      - name: Check the release tag matches package.json
+        if: github.event.release.tag_name
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "${RELEASE_TAG#v}" != "$version" ]; then
+            echo "tag $RELEASE_TAG does not match package.json version $version"
+            exit 1
+          fi
+
+      # A release rebuilt or re-run against a published version is a no-op
+      # rather than a failure.
+      - name: Check whether the version is already on npm
+        id: published
+        run: |
+          name="$(node -p 'require("./package.json").name')"
+          version="$(node -p 'require("./package.json").version')"
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$name@$version is already published, skipping"
+          fi
+
+      # No token: the npm CLI exchanges the job's OIDC identity for a
+      # short-lived credential, and provenance is generated automatically.
+      - name: Publish
+        if: steps.published.outputs.already != 'true' || inputs.dry_run
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          tag=latest
+          case "$(node -p 'require("./package.json").version')" in
+            *-*) tag=next ;;
+          esac
+          npm publish --access public --tag "$tag" $DRY_RUN
