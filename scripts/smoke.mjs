@@ -15,9 +15,18 @@ import { promisify } from "node:util";
 const INITIALIZING = -32051;
 const RETRY_DELAY_MS = 2_000;
 
+const SYNTAX = "usage: node scripts/smoke.mjs <file> [--config <toml>] [--timeout <seconds>]";
+
+function help() {
+	console.log("Ask mcpls what it would answer for one file, and which server owns each route.");
+	console.log(SYNTAX);
+	console.log("exit: 0 answered, 1 tool error, 2 timed out or never ready, 3 usage or spawn failure");
+	process.exit(0);
+}
+
 function usage(message) {
 	console.error(message);
-	console.error("usage: node scripts/smoke.mjs <file> [--config <toml>] [--timeout <seconds>]");
+	console.error(SYNTAX);
 	process.exit(3);
 }
 
@@ -40,7 +49,7 @@ function parseArgs(argv) {
 			index += 1;
 			if (!Number.isFinite(parsed.timeout) || parsed.timeout <= 0) usage("--timeout needs seconds");
 		} else if (arg === "--help" || arg === "-h") {
-			usage("Ask mcpls for diagnostics and route coverage.");
+			help();
 		} else if (arg.startsWith("-")) {
 			usage(`unknown option: ${arg}`);
 		} else {
@@ -94,23 +103,50 @@ const child = spawn(
 const pending = new Map();
 let nextId = 1;
 let ready = false;
+let settled = false;
 const finished = new Promise((resolveDone) => {
 	const settle = (code, message) => {
+		if (settled) return;
+		settled = true;
 		if (message) (code === 0 ? console.log : console.error)(message);
-		child.stdin.end();
-		setTimeout(() => child.kill("SIGKILL"), 5_000).unref();
+		child.stdin?.end();
+		// Close our ends so nothing keeps the loop alive when the server ignores
+		// the stdin close, then kill it. Grandchildren die with the parent's pipes.
+		const force = setTimeout(() => {
+			lines.close();
+			child.stdout.destroy();
+			child.stderr.destroy();
+			child.unref();
+			child.kill("SIGKILL");
+		}, 1_000);
+		force.unref();
 		resolveDone(code);
 	};
 
-	const send = (message) => child.stdin.write(`${JSON.stringify(message)}\n`);
+	const send = (message) => child.stdin?.write(`${JSON.stringify(message)}\n`);
 	const request = (method, params) =>
 		new Promise((resolveRequest, rejectRequest) => {
 			const id = nextId++;
-			pending.set(id, { resolve: resolveRequest, reject: rejectRequest });
+			const timer = setTimeout(() => {
+				pending.delete(id);
+				settle(2, `no response to ${method} within ${options.timeout}s`);
+				rejectRequest(new Error(`${method}: no response within ${options.timeout}s`));
+			}, options.timeout * 1_000);
+			pending.set(id, {
+				resolve: (value) => {
+					clearTimeout(timer);
+					resolveRequest(value);
+				},
+				reject: (error) => {
+					clearTimeout(timer);
+					rejectRequest(error);
+				},
+			});
 			send({ jsonrpc: "2.0", id, method, params });
 		});
 
-	createInterface({ input: child.stdout }).on("line", (line) => {
+	const lines = createInterface({ input: child.stdout });
+	lines.on("line", (line) => {
 		let message;
 		try {
 			message = JSON.parse(line);
@@ -125,9 +161,9 @@ const finished = new Promise((resolveDone) => {
 	});
 
 	child.on("error", (error) => settle(3, `mcpls: ${error.message}`));
-	child.stderr.on("data", (chunk) => {
-		if (ready) process.stderr.write(chunk);
-	});
+	// mcpls logs why a server failed to start; pass it through rather than
+	// reducing a broken TOML to an exit code.
+	child.stderr.on("data", (chunk) => process.stderr.write(chunk));
 
 	child.on("close", (code) => {
 		if (!ready) settle(3, `mcpls exited before answering (code ${code})`);

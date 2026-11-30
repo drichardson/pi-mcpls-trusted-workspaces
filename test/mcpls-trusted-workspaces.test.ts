@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import registerTrustedMcpls, { normalizeOrigin } from "../index.ts";
@@ -317,6 +318,33 @@ test("normalizes origin URLs to host and path", () => {
 	assert.equal(normalizeOrigin("  git@example.com:Org/repo  "), "example.com/Org/repo");
 	assert.equal(normalizeOrigin("/home/doug/code/learn-python"), null);
 	assert.equal(normalizeOrigin(""), null);
+});
+
+test("smoke script fails fast when mcpls never answers", async (t) => {
+	const bin = await tempDir(t);
+	await writeFile(join(bin, "mcpls"), "#!/bin/sh\nsleep 60\n", { mode: 0o755 });
+	const work = await tempDir(t);
+	const file = join(work, "probe.py");
+	await writeFile(file, "def f(): pass\n");
+	const config = join(work, "probe.toml");
+	await writeFile(config, "[workspace]\nroots = []\n");
+	const script = fileURLToPath(new URL("../scripts/smoke.mjs", import.meta.url));
+
+	const started = Date.now();
+	const error = await execFileAsync(
+		process.execPath,
+		[script, file, "--config", config, "--timeout", "1"],
+		{ timeout: 20_000, env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` } },
+	).then(() => undefined, (failure: { code?: number }) => failure);
+
+	assert.equal(error?.code, 2);
+	assert.ok(Date.now() - started < 15_000, "the request timeout should end the run");
+});
+
+test("smoke script help exits successfully", async () => {
+	const script = fileURLToPath(new URL("../scripts/smoke.mjs", import.meta.url));
+	const { stdout } = await execFileAsync(process.execPath, [script, "--help"]);
+	assert.match(stdout, /usage: node scripts\/smoke\.mjs/);
 });
 
 test("rejects invalid repo configs", async (t) => {
