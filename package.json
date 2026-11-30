@@ -57,5 +57,9 @@
   },
   "engines": {
     "node": ">=22.19.0"
+  },
+  "bin": {
+    "pi-mcpls-trust": "scripts/trust.mjs",
+    "pi-mcpls-smoke": "scripts/smoke.mjs"
   }
 }

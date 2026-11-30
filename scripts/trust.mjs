@@ -15,9 +15,17 @@ function fail(message) {
 	process.exit(1);
 }
 
+const SYNTAX = "usage: pi-mcpls-trust [checkout] [--config <toml>] (or: node scripts/trust.mjs ...)";
+
+function help() {
+	console.log("Write a repoConfigs entry for a checkout's Git upstream.");
+	console.log(SYNTAX);
+	process.exit(0);
+}
+
 function usage(message) {
 	console.error(message);
-	console.error("usage: node scripts/trust.mjs [checkout] [--config <toml>]");
+	console.error(SYNTAX);
 	process.exit(2);
 }
 
@@ -30,7 +38,7 @@ function parseArgs(argv) {
 			index += 1;
 			if (!parsed.config) usage("--config needs a path");
 		} else if (arg === "--help" || arg === "-h") {
-			usage("Trust a Git upstream for mcpls.");
+			help();
 		} else if (arg.startsWith("-")) {
 			usage(`unknown option: ${arg}`);
 		} else {

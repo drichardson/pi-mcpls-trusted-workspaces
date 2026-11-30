@@ -47,13 +47,13 @@ Mapping values must be absolute paths (`~/...` is fine); a relative path, invali
 
 Each exact normalized upstream mapping is both a trust decision and a config selection. SSH and HTTPS origins normalize to `host/org/repo` without `.git`. No configuration is read from checkouts.
 
-From a checkout of this package, the mapping can be written for you:
+The packaged helper writes it for you:
 
 ```bash
-node scripts/trust.mjs ~/code/project --config ~/.pi/agent/mcpls/project.toml
+npx pi-mcpls-trust ~/code/project --config ~/.pi/agent/mcpls/project.toml
 ```
 
-It normalizes the origin the same way the extension does, preserves other entries, refuses a config path that does not exist, and tells you to `/reload`.
+It normalizes the origin the same way the extension does, preserves other entries, refuses a config path that does not exist, and tells you to `/reload`. From a checkout, `node scripts/trust.mjs` takes the same arguments.
 
 Create the referenced TOML:
 
@@ -73,7 +73,7 @@ request_timeout_seconds = 120
 
 Use `roots = []` so the current checkout is the workspace. Relative `roots = ["."]` would resolve to the shared TOML's directory.
 
-To check a config before relying on it, `node scripts/smoke.mjs <file> --config <toml>` from a checkout of this package drives mcpls for one file, waits out language-server startup, and prints the diagnostics along with any tool no server can answer.
+To check a config before relying on it, `npx pi-mcpls-smoke <file> --config <toml>` drives mcpls for one file, waits out language-server startup, and prints the diagnostics along with any tool no server can answer. From a checkout, use `node scripts/smoke.mjs`.
 
 The `mcpls-config` skill provides detailed repository setup and validation guidance. Language servers that normally run inside a container or Nix environment can be launched through that wrapper so they see the same toolchain.
 
