@@ -1,9 +1,9 @@
 ---
 name: mcpls-config
-description: Configure a Git repository for on-demand mcpls LSP tools. Use when adding or updating a repository's repoConfigs entry, choosing language servers, or validating a new mcpls setup.
+description: Trust a Git upstream for on-demand mcpls LSP tools, and configure the servers it runs. Use when the user asks to trust a directory or repository, when adding or updating a repoConfigs entry, choosing language servers, or validating an mcpls setup.
 ---
 
-# Configure mcpls for a repository
+# Trust and configure mcpls for a repository
 
 Keep user configuration under `~/.pi/agent` (or `$PI_CODING_AGENT_DIR`). Do not add mcpls configuration to the repository unless the user explicitly asks.
 
