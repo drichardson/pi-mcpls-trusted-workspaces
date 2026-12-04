@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -347,6 +347,20 @@ test("scripts answer --help without an error exit", async () => {
 	const trust = fileURLToPath(new URL("../scripts/trust.mjs", import.meta.url));
 	assert.match((await execFileAsync(process.execPath, [probe, "--help"])).stdout, /usage: pi-mcpls-probe/);
 	assert.match((await execFileAsync(process.execPath, [trust, "--help"])).stdout, /usage: pi-mcpls-trust/);
+});
+
+test("trust script creates a missing agent directory", async (t) => {
+	const agentDir = join(await tempDir(t), "agent");
+	const checkout = await createCheckout(t);
+	const repoConfig = await createRepoConfig(t);
+	const trust = fileURLToPath(new URL("../scripts/trust.mjs", import.meta.url));
+
+	await execFileAsync(process.execPath, [trust, checkout, "--config", repoConfig], {
+		env: { ...process.env, [configEnv]: agentDir },
+	});
+
+	const written = JSON.parse(await readFile(configPath(agentDir), "utf8"));
+	assert.equal(expandHome(written.repoConfigs[testUpstream]), repoConfig);
 });
 
 test("warns and skips registration for an unusable repo configs shape", async (t) => {
