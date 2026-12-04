@@ -4,8 +4,8 @@
 //
 //   node scripts/trust.mjs ~/code/project --config ~/.pi/agent/mcpls/project.toml
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { configPath, contractHome, expandHome, findGitRoot, findUpstream } from "../lib/upstream.mjs";
 
 const configFile = configPath();
@@ -99,6 +99,7 @@ const tomlPath = resolve(expandHome(options.config ?? existing));
 if (!existsSync(tomlPath)) fail(`${tomlPath}: no such file`);
 
 config.repoConfigs = { ...config.repoConfigs, [upstream]: contractHome(tomlPath) };
+await mkdir(dirname(configFile), { recursive: true });
 await writeFile(configFile, `${JSON.stringify(config, null, 2)}\n`);
 
 console.log(`checkout: ${root}`);
