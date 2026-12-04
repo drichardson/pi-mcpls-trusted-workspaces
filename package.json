@@ -1,6 +1,6 @@
 {
   "name": "pi-mcpls-trusted-workspaces",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Pi package that starts mcpls on demand for explicitly trusted Git upstreams",
   "type": "module",
   "keywords": [
